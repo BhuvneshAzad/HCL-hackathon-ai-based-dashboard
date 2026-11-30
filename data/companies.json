@@ -1,0 +1,20 @@
+[
+  {
+    "company_id": "TCS",
+    "name": "Tata Consultancy Services",
+    "nse_symbol": "TCS",
+    "aliases": ["Tata Consultancy Services Limited", "Tata Consultancy", "TCS Limited"]
+  },
+  {
+    "company_id": "INFOSYS",
+    "name": "Infosys",
+    "nse_symbol": "INFY",
+    "aliases": ["Infosys Limited", "Infosys Ltd"]
+  },
+  {
+    "company_id": "HCLTECH",
+    "name": "HCLTech",
+    "nse_symbol": "HCLTECH",
+    "aliases": ["HCL Technologies", "HCL Technologies Limited", "HCL Tech", "HCL"]
+  }
+]

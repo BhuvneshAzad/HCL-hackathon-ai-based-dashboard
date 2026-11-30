@@ -1,0 +1,26 @@
+# secrets
+.env
+*.key
+credentials*.json
+.streamlit/secrets.toml
+
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+
+# generated data (re-created by ingestion)
+data/annual_reports/**/*.pdf
+data/extracted/*.json
+storage/vector_indexes/*
+storage/metadata/*
+!**/.gitkeep
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

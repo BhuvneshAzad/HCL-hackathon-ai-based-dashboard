@@ -1,0 +1,14 @@
+[
+  {
+    "_comment": "FORMAT EXAMPLE ONLY – NOT REAL DATA. Copy to curated_metrics.json and replace with values copied from the PDFs. Every entry is rejected unless source_text is printed verbatim on pdf_page and contains value.",
+    "report_id": "TCS_FY2024-25",
+    "metric_key": "revenue",
+    "value": "<number exactly as printed, e.g. 1,23,456>",
+    "unit": "₹ crore",
+    "financial_year": "FY 2024-25",
+    "basis": "consolidated",
+    "pdf_page": 0,
+    "source_text": "<verbatim sentence or table row from that page containing the value>",
+    "dimension": null
+  }
+]

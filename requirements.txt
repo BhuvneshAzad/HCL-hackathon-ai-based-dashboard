@@ -1,0 +1,10 @@
+streamlit>=1.46
+plotly>=5.20
+pymupdf>=1.24
+pandas>=2.0
+numpy>=1.26
+sentence-transformers>=3.0
+faiss-cpu>=1.8
+google-genai>=1.0
+python-dotenv>=1.0
+pytest>=8.0
