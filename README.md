@@ -137,16 +137,6 @@ from the ingested reports.
 * Table passages lose their column headings, so figure answers were missing or ambiguous; curated metrics
   are now offered as labelled evidence with the verbatim quote (`verified_metric_service.py`).
 
-## Team contributions
-
-> To be written by each member (three sentences each, describing what they actually did).
-> Planned ownership is in `docs/architecture.md` §6.
-
-* **Member 1 – Document & Data Engineer:** _TO BE FILLED_
-* **Member 2 – AI & RAG Engineer:** _TO BE FILLED_
-* **Member 3 – Frontend Engineer:** _TO BE FILLED_
-* **Member 4 – Integration & QA Engineer:** _TO BE FILLED_
-
 ## Known limitations
 
 * Scanned PDFs are refused (no OCR).
