@@ -22,9 +22,10 @@ can could should would will may might please tell list give show explain describ
 summarise according provide name identify find in on for of the and or between across vs versus
 annual report reports fy fiscal""".split())
 
-# "FY2025-26", "2025-26", "FY26" (but not "2025-26.5" or "2025-26%").
-_YEAR_LABEL = re.compile(r"(?<![\w.,])(?:(?:FY\s*)?20\d{2}\s*[-–/]\s*(?:20)?\d{2}|FY\s*'?\d{2})"
-                         r"(?![\w%]|[.,]\d)", re.I)
+# "FY2025-26", "2025-26", "FY25-26", "FY26", "fiscal 2026" (but not "2025-26.5" or "2025-26%").
+_YEAR_LABEL = re.compile(r"(?<![\w.,])(?:(?:(?:FY|fiscal(?:\s+year)?)\s*)?20\d{2}\s*[-–/]\s*(?:20)?\d{2}"
+                         r"|FY\s*'?\d{2}\s*[-–/]\s*\d{2}|FY\s*'?\d{2}"
+                         r"|(?:FY|fiscal(?:\s+year)?)\s*20\d{2})(?![\w%]|[.,]\d)", re.I)
 
 
 @dataclass(frozen=True)
@@ -97,10 +98,21 @@ class EvidenceValidationService:
         for chunk in cited_chunks:
             evidence_numbers.update(numbers_in(chunk.text))
         evidence_text = " ".join(c.text for c in cited_chunks).replace(",", "")
-        # The "26" in "FY2025-26" is not a figure, but only when it is the cited report's own year.
-        report_years = {chunk.financial_year for chunk in cited_chunks}
+        # A year label is not a figure, but it must be the cited report's year or be printed in
+        # the passage. This stops one year's figure from being presented as another year's.
+        known_years = {chunk.financial_year for chunk in cited_chunks}
+        known_years.update(filter(None, (try_normalize_financial_year(m.group())
+                                         for m in _YEAR_LABEL.finditer(evidence_text))))
+        for match in _YEAR_LABEL.finditer(statement):
+            year = try_normalize_financial_year(match.group())
+            if year is None or year in known_years:
+                continue
+            if re.search(rf"(?<!\d){int(year[2:6]) + 1}(?!\d)", evidence_text):  # e.g. "31 March 2025"
+                known_years.add(year)
+                continue
+            return ClaimCheck(False, f"Year '{match.group()}' does not match the cited evidence.")
         figures = _YEAR_LABEL.sub(
-            lambda m: " " if try_normalize_financial_year(m.group()) in report_years else m.group(), statement)
+            lambda m: " " if try_normalize_financial_year(m.group()) in known_years else m.group(), statement)
         for number in numbers_in(figures):
             if is_year_like(number) or number in evidence_numbers:
                 continue

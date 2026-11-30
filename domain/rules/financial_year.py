@@ -12,6 +12,7 @@ import re
 from domain.exceptions.domain_exceptions import AmbiguousFinancialYearError
 
 _RANGE = re.compile(r"(?:fy|f\.y\.|fiscal(?:\s+year)?)?\s*'?(\d{4})\s*[-–/]\s*'?(\d{2}|\d{4})\b", re.I)
+_SHORT_RANGE = re.compile(r"\b(?:fy|fiscal(?:\s+year)?)\s*'?(\d{2})\s*[-–/]\s*'?(\d{2})\b", re.I)
 _SHORT_FY = re.compile(r"\bfy\s*'?(\d{2})\b", re.I)
 _SINGLE = re.compile(r"(?:fy|fiscal(?:\s+year)?)?\s*(\d{4})\b", re.I)
 
@@ -32,6 +33,13 @@ def normalize_financial_year(raw: str) -> str:
         end_raw = match.group(2)
         end = int(end_raw) if len(end_raw) == 4 else (start // 100) * 100 + int(end_raw)
         if end != start + 1:
+            raise AmbiguousFinancialYearError(f"'{raw}' is not a single fiscal year.")
+        return _canonical(start)
+
+    match = _SHORT_RANGE.search(text)
+    if match:
+        start = 2000 + int(match.group(1))
+        if int(match.group(2)) != (start + 1) % 100:
             raise AmbiguousFinancialYearError(f"'{raw}' is not a single fiscal year.")
         return _canonical(start)
 

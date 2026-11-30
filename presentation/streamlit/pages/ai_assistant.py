@@ -7,6 +7,7 @@ from presentation.streamlit.components.chat_interface import render_answer, rend
 
 EXAMPLES = (
     "What was TCS revenue in FY2025-26?",
+    "Compare TCS revenue in FY2024-25 and FY2025-26.",
     "What was Infosys operating margin?",
     "What are HCLTech's disclosed AI initiatives?",
     "What was Google's revenue?",

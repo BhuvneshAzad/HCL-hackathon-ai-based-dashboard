@@ -5,6 +5,8 @@ from __future__ import annotations
 
 SERIES_COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17")
 SINGLE_SERIES_COLOR = SERIES_COLORS[0]
+# Years are ordered, so they use one hue from light (oldest) to dark (newest).
+YEAR_RAMP = ("#84b9f3", "#519ced", "#2370cd", "#0f4a96")
 TEXT_PRIMARY = "#1f2328"
 TEXT_SECONDARY = "#5b6370"
 GRID_COLOR = "#e6e8eb"
@@ -23,6 +25,14 @@ CSS = """
   .iti-cite .ex {color: #5b6370; white-space: pre-wrap;}
 </style>
 """
+
+
+def year_colors(count: int) -> list[str]:
+    """``count`` (up to 4) steps spread across the ramp, light to dark."""
+    if count <= 1:
+        return [YEAR_RAMP[-1]]
+    last = len(YEAR_RAMP) - 1
+    return [YEAR_RAMP[round(i * last / (count - 1))] for i in range(count)]
 
 
 def color_for(company_id: str, ordered_company_ids: list[str]) -> str:

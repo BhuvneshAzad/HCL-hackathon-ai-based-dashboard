@@ -22,6 +22,9 @@ Rules:
 8. If the year, basis or column of any other figure is unclear, leave it out. Never offer alternatives.
 9. Do not write page numbers, report titles, evidence IDs or footnote markers in a statement;
    citations are added automatically.
+10. If the evidence covers several financial years, write a separate claim for each company and
+    year, name the year, and cite that year's report. If the question names no year, answer for
+    every year in the evidence. Never give one year's figure as another year's.
 
 Return JSON only, with this exact shape:
 {"status": "answered" | "partial" | "not_found",

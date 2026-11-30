@@ -3,10 +3,43 @@ from __future__ import annotations
 
 import html
 
+import pandas as pd
 import streamlit as st
 
-from presentation.streamlit.components.comparison_charts import build_comparison_figure
+from presentation.streamlit.components.comparison_charts import build_comparison_figure, build_year_figure
 from presentation.streamlit.components.metric_cards import comparison_table, stat_card
+
+
+def _year_by_year(compare, definition, chosen: list[str], years: list[str], names: dict[str, str]) -> None:
+    """Same metric across every available year. Needs at least two years of data."""
+    if len(years) < 2:
+        return
+    st.subheader("Year by year")
+    company_ids = tuple(chosen)
+    if definition.has_dimension:
+        company_ids = (st.selectbox("Company", chosen, format_func=lambda c: names[c], key="yearly_company"),)
+    dtos = [d for d in (compare.execute(definition.key, company_ids, y) for y in sorted(years)) if d.chart_rows]
+    if len(dtos) < 2:
+        st.info("This selection has validated values for only one year.")
+        return
+    if len({d.display_unit for d in dtos}) > 1:
+        st.warning("These years use different units, so they are not charted together.", icon="⚠️")
+        return
+    for dto in dtos:
+        for company_id in dto.missing_companies:
+            st.warning(f"No validated {definition.label.lower()} for {names[company_id]} in "
+                       f"{dto.financial_year}.", icon="⚠️")
+    for company_id in company_ids:
+        if len({r.basis for d in dtos for r in d.chart_rows if r.company_id == company_id}) > 1:
+            st.warning(f"{names[company_id]} uses different accounting bases across these years; "
+                       "they are not strictly comparable.", icon="⚠️")
+    st.plotly_chart(build_year_figure(dtos), width="stretch", config={"displaylogo": False}, key="yearly_chart")
+    st.caption("Each value comes from that year's own report. Later reports may restate earlier figures, and "
+               "one-off costs or changed definitions can affect the comparison.")
+    table = pd.concat([comparison_table(d) for d in dtos], ignore_index=True)
+    table = table[table["Status"].str.contains("validated")]
+    st.dataframe(table[["Company", "Segment", "FY", "Value (as disclosed)", "Basis", "Source report", "PDF page"]]
+                 .sort_values(["Company", "Segment", "FY"]), hide_index=True, width="stretch")
 
 
 def render(container) -> None:
@@ -71,8 +104,10 @@ def render(container) -> None:
     st.markdown("**Values and sources**")
     st.dataframe(comparison_table(dto), hide_index=True, width="stretch")
 
+    _year_by_year(compare, definition, chosen, years, names)
+
     # ---------------------------------------------------------------- source evidence
-    with st.expander("Source evidence (verbatim report text)"):
+    with st.expander(f"Source evidence for {year} (verbatim report text)"):
         for row in dto.rows:
             label = f"{row.company_name}{' · ' + row.dimension if row.dimension else ''} – {row.source_label}"
             st.markdown(f'<div class="iti-cite"><div class="src">{html.escape(label)}</div>'

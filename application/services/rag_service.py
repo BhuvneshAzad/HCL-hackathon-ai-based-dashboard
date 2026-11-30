@@ -46,14 +46,17 @@ class RAGService:
         retrieval = self._retrieval.retrieve(question)
         name_terms = self._retrieval.company_name_terms()
         sufficiency = self._evidence.assess_retrieval(question, retrieval, name_terms)
+        year_notices = [f"No selected report for {', '.join(retrieval.missing_years)}."] \
+            if retrieval.missing_years else []
         if not sufficiency.sufficient:
-            return Answer.not_found(question, notices=(sufficiency.reason,))
+            return Answer.not_found(question, notices=(sufficiency.reason, *year_notices))
 
         verified = self._verified.find(question, retrieval, name_terms) if self._verified else []
         sources = [(v.chunk, v.facts) for v in verified] + [(s.chunk, ()) for s in retrieval.chunks]
         evidence = [EvidenceItem(f"E{i}", chunk, self._label(chunk), facts)
                     for i, (chunk, facts) in enumerate(sources, start=1)]
         result, provider, notices = self._generate(question, evidence, name_terms)
+        notices.extend(year_notices)
         if result.status == "not_found" or not result.claims:
             return Answer.not_found(question, provider=provider, notices=tuple(notices))
         return self._assemble(question, result, evidence, provider, notices)

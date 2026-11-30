@@ -94,7 +94,7 @@ streamlit run app.py
 
 ### Tests
 ```bash
-pytest            # 114 tests: unit + integration, no network or API key needed
+pytest            # 141 tests: unit + integration, no network or API key needed
 ```
 Tests use synthetic PDFs of **fictional** companies (Alpha Infotech, Beta Systems, Gamma Digital)
 and a scripted fake LLM, so they cover hallucinated figures, invented citations, Gemini failure,
@@ -105,6 +105,7 @@ scanned PDFs, missing files, ambiguous financial years and currency mismatches.
 | # | Question | Expected |
 |---|---|---|
 | 1 | What was TCS revenue in FY2025-26? | Figure with citation (verify against the PDF) |
+| 1a | Compare TCS revenue in FY2024-25 and FY2025-26. | One cited figure per year |
 | 2 | What was Infosys operating margin? | Figure with citation |
 | 3 | What are HCLTech's disclosed AI initiatives? | Cited summary |
 | 4 | What was Google's revenue? | `Not found in the provided annual reports.` |
@@ -136,6 +137,8 @@ from the ingested reports.
   jumbled; both are fixed in the PDF extractor.
 * Table passages lose their column headings, so figure answers were missing or ambiguous; curated metrics
   are now offered as labelled evidence with the verbatim quote (`verified_metric_service.py`).
+* Two years of reports: `FY25-26` was read as FY2024-25, a second bare year was ignored, and one year could
+  crowd out the other. Years are now detected together, searched separately and checked in every claim.
 
 ## Known limitations
 
