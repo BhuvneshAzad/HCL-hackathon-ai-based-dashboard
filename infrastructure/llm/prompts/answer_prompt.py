@@ -16,6 +16,12 @@ Rules:
 5. If the question asks about a company that does not appear in the evidence, that part
    is not found – do not substitute another company.
 6. Never give predictions, forecasts, share-price targets or investment advice.
+7. VERIFIED FACTS say what the figures in that passage mean. If they answer the question, use them
+   and cite that passage. Do not replace them with adjusted, standalone or other-year figures.
+   They are company totals unless they name a segment: never use them for a different item.
+8. If the year, basis or column of any other figure is unclear, leave it out. Never offer alternatives.
+9. Do not write page numbers, report titles, evidence IDs or footnote markers in a statement;
+   citations are added automatically.
 
 Return JSON only, with this exact shape:
 {"status": "answered" | "partial" | "not_found",

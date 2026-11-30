@@ -12,6 +12,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from application.services.evidence_validation_service import EvidenceValidationService
 from application.services.text_utils import content_terms, term_coverage
 from domain.entities.document_chunk import DocumentChunk
 from domain.exceptions.domain_exceptions import LLMProviderError
@@ -23,6 +24,7 @@ class EvidenceItem:
     evidence_id: str
     chunk: DocumentChunk
     source_label: str
+    verified_facts: tuple[str, ...] = ()  # what the figures in a team-checked quote mean
 
 
 @dataclass(frozen=True)
@@ -73,9 +75,15 @@ class LLMAnswerGenerator(AnswerGenerator):
 
     def generate(self, question: str, evidence: list[EvidenceItem],
                  excluded_terms: set[str] | None = None) -> GenerationResult:
-        prompt = self._prompts.build(question, [(e.evidence_id, e.source_label, e.chunk.text) for e in evidence])
+        prompt = self._prompts.build(question, [(e.evidence_id, self._source(e), e.chunk.text) for e in evidence])
         raw = self._llm.generate(prompt, system_instruction=self._prompts.system_instruction, json_output=True)
         return self.parse(raw)
+
+    @staticmethod
+    def _source(item: EvidenceItem) -> str:
+        if not item.verified_facts:
+            return item.source_label
+        return f"{item.source_label}\nVERIFIED FACTS: {' '.join(item.verified_facts)}"
 
     @staticmethod
     def parse(raw: str) -> GenerationResult:
@@ -101,8 +109,8 @@ class LLMAnswerGenerator(AnswerGenerator):
 
 
 class ExtractiveAnswerGenerator(AnswerGenerator):
-    """Selects the evidence sentences that best cover the question's terms. It never
-    paraphrases, so every figure it returns is printed in the report."""
+    """Returns team-checked facts when they match a figure question; otherwise the verbatim
+    evidence sentences that best cover the question's terms. Every figure is printed in the report."""
 
     def __init__(self, max_sentences: int = 3, min_coverage: float = 0.34) -> None:
         self._max = max_sentences
@@ -134,11 +142,23 @@ class ExtractiveAnswerGenerator(AnswerGenerator):
         terms = content_terms(question, exclude=excluded_terms or set())
         wants_number = bool(re.search(r"\b(how (much|many)|what (was|is|were)|revenue|margin|headcount|"
                                       r"attrition|employees|percentage|growth|profit)\b", question, re.I))
+        # Keyword matching cannot tell whose figure a sentence reports, so a figure question about
+        # an unknown name only ("Google's revenue") is refused, and other names must be in the sentence.
+        known = excluded_terms or set()
+        names = EvidenceValidationService.salient_terms(question, known)
+        asks_known_company = bool(known & set(re.findall(r"[a-z0-9]+", question.lower())))
+        if names and wants_number and not asks_known_company:
+            return GenerationResult("not_found", ())
+        facts = tuple(GeneratedClaim(fact, (item.evidence_id,))
+                      for item in evidence for fact in item.verified_facts)
+        if facts and re.match(r"\s*(what|how (much|many)|compare|show|list|give)\b", question, re.I):
+            return GenerationResult("answered", facts)
         candidates: list[tuple[str, EvidenceItem]] = []
         rank = {item.evidence_id: i for i, item in enumerate(evidence)}
         for item in evidence:
             for sentence in self._sentences(item.chunk.text):
-                if term_coverage(terms, sentence) >= self._min_coverage:
+                if (term_coverage(terms, sentence) >= self._min_coverage
+                        and all(name.lower() in sentence.lower() for name in names)):
                     candidates.append((sentence, item))
         # IDF over candidate sentences: specific terms ("attrition") outweigh generic ones.
         n = len(candidates) or 1

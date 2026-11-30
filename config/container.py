@@ -18,6 +18,7 @@ from application.services.financial_analysis_service import (CandidatePageFinder
 from application.services.rag_service import RAGService
 from application.services.refusal_service import RefusalService
 from application.services.retrieval_service import RetrievalService
+from application.services.verified_metric_service import VerifiedMetricService
 from application.use_cases.answer_question import AnswerQuestionUseCase
 from application.use_cases.build_search_index import BuildSearchIndexUseCase
 from application.use_cases.compare_companies import CompareCompaniesUseCase
@@ -115,7 +116,8 @@ def build_container(settings: Settings | None = None, *, embedder: EmbeddingProv
         citations=CitationService(reports, companies),
         refusal=RefusalService(),
         primary_generator=LLMAnswerGenerator(llm, AnswerPromptBuilder()),
-        fallback_generator=ExtractiveAnswerGenerator())
+        fallback_generator=ExtractiveAnswerGenerator(),
+        verified_metrics=VerifiedMetricService(metrics, companies, METRIC_CATALOG))
 
     return Container(settings=settings, ingest_report=ingest, build_index=build_index,
                      extract_metrics=extract, compare_companies=compare,

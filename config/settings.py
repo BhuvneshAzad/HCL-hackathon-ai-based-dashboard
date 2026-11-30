@@ -70,7 +70,7 @@ class Settings:
         load_dotenv(env_file or PROJECT_ROOT / ".env")
         return cls(
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+            gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
             llm_temperature=float(os.getenv("LLM_TEMPERATURE", "0")),
             embedding_provider=os.getenv("EMBEDDING_PROVIDER", "sentence_transformer").strip(),
             embedding_model=os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2").strip(),

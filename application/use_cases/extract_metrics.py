@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from application.services.financial_analysis_service import FinancialAnalysisService
-from domain.entities.financial_metric import FinancialMetric, MetricDefinition
+from domain.entities.financial_metric import ExtractionMethod, FinancialMetric, MetricDefinition
 from domain.entities.report_page import ReportPage
 from domain.exceptions.domain_exceptions import ITInsightError, ReportNotFoundError
 from domain.interfaces.company_repository import CompanyRepository
@@ -87,6 +87,15 @@ class ExtractMetricsUseCase:
                 continue
             if not metrics:
                 summary.messages.append(f"{definition.label}: not found on candidate pages.")
+            # Team-checked values win, whatever basis or segment name the LLM used.
+            curated_years = {m.financial_year for m in self._metrics.list(metric_key=key,
+                                                                          company_ids=(report.company_id,))
+                             if m.is_validated and m.extraction_method == ExtractionMethod.CURATED}
+            kept = [m for m in metrics if m.financial_year not in curated_years]
+            if len(kept) < len(metrics):
+                summary.messages.append(f"{definition.label}: kept the curated value(s); "
+                                        f"{len(metrics) - len(kept)} extracted value(s) ignored.")
+            metrics = kept
             self._metrics.save_many(metrics)
             summary.add(metrics)
         return summary

@@ -12,6 +12,16 @@ from domain.interfaces.document_extractor import DocumentExtractor
 
 logger = logging.getLogger(__name__)
 
+# Legacy rupee fonts draw the rupee sign on ordinary keys, so its text reads as "H", "J", "`"...
+_RUPEE_KEYS = "HJBDE`"
+_RUPEE_CMAP = (
+    "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+    "/CMapName /RupeeSign def\n/CMapType 2 def\n"
+    "1 begincodespacerange\n<00> <FF>\nendcodespacerange\n"
+    f"{len(_RUPEE_KEYS) + 1} beginbfchar\n<20> <0020>\n"
+    + "".join(f"<{ord(key):02X}> <20B9>\n" for key in _RUPEE_KEYS)
+    + "endbfchar\nendcmap\nend\nend\n").encode("ascii")
+
 
 class PyMuPDFExtractor(DocumentExtractor):
     """Extracts page text (reading order) and, optionally, tables.
@@ -46,6 +56,7 @@ class PyMuPDFExtractor(DocumentExtractor):
         pages: list[ReportPage] = []
         try:
             with fitz.open(file_path) as doc:
+                self._map_rupee_fonts(doc)
                 for index, page in enumerate(doc, start=1):
                     pages.append(ReportPage(report_id=report_id, pdf_page=index,
                                             text=self._page_text(page, index),
@@ -59,10 +70,44 @@ class PyMuPDFExtractor(DocumentExtractor):
     @staticmethod
     def _page_text(page: "fitz.Page", index: int) -> str:
         try:
+            if page.rotation:
+                return PyMuPDFExtractor._rotated_page_text(page)
             return page.get_text("text", sort=True) or ""
         except Exception as exc:  # one bad page must not kill the report – but is logged
             logger.warning("Text extraction failed on PDF page %s: %s", index, exc)
             return ""
+
+    @staticmethod
+    def _map_rupee_fonts(doc: "fitz.Document") -> None:
+        """Make rupee-font glyphs extract as the rupee sign (in memory; the PDF is unchanged)."""
+        try:
+            fonts = {font[0] for page in doc for font in page.get_fonts()
+                     if "rupee" in font[3].lower() and font[2] in ("TrueType", "Type1")}
+            if not fonts:
+                return
+            cmap = doc.get_new_xref()
+            doc.update_object(cmap, "<<>>")
+            doc.update_stream(cmap, _RUPEE_CMAP, new=True)
+            for font in fonts:
+                doc.xref_set_key(font, "ToUnicode", f"{cmap} 0 R")
+        except Exception as exc:  # text stays readable without the mapping
+            logger.warning("Rupee font mapping failed: %s", exc)
+
+    @staticmethod
+    def _rotated_page_text(page: "fitz.Page") -> str:
+        """Read a rotated page as displayed; sideways margin text goes last, not into table rows."""
+        page.remove_rotation()
+        body = fitz.Rect()
+        sideways: list[str] = []
+        for block in page.get_text("dict", flags=0)["blocks"]:
+            for line in block.get("lines", []):
+                if abs(line["dir"][0]) > 0.9:
+                    body |= fitz.Rect(line["bbox"])
+                else:
+                    sideways.append("".join(span["text"] for span in line["spans"]))
+        if body.is_empty:
+            return page.get_text("text", sort=True) or ""
+        return "\n".join([page.get_text("text", sort=True, clip=body), *sideways])
 
     def _page_tables(self, page: "fitz.Page", index: int) -> tuple[str, ...]:
         if not self._extract_tables:

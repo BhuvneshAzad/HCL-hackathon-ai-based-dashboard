@@ -60,7 +60,7 @@ explicitly. Rebuild the index after switching embedders.
 | Variable | Default | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | – | Enables Gemini answers and Gemini-assisted metric extraction |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Model id (check Google's current model list) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model id (check Google's current model list) |
 | `EMBEDDING_PROVIDER` | `sentence_transformer` | or `hashing` |
 | `TOP_K`, `PER_COMPANY_K` | 6, 4 | Passages retrieved (single / per company) |
 | `MIN_RETRIEVAL_SCORE` | provider default | Evidence sufficiency threshold |
@@ -94,7 +94,7 @@ streamlit run app.py
 
 ### Tests
 ```bash
-pytest            # 95 tests: unit + integration, no network or API key needed
+pytest            # 114 tests: unit + integration, no network or API key needed
 ```
 Tests use synthetic PDFs of **fictional** companies (Alpha Infotech, Beta Systems, Gamma Digital)
 and a scripted fake LLM, so they cover hallucinated figures, invented citations, Gemini failure,
@@ -104,7 +104,7 @@ scanned PDFs, missing files, ambiguous financial years and currency mismatches.
 
 | # | Question | Expected |
 |---|---|---|
-| 1 | What was TCS revenue in FY2024-25? | Figure with citation (verify against the PDF) |
+| 1 | What was TCS revenue in FY2025-26? | Figure with citation (verify against the PDF) |
 | 2 | What was Infosys operating margin? | Figure with citation |
 | 3 | What are HCLTech's disclosed AI initiatives? | Cited summary |
 | 4 | What was Google's revenue? | `Not found in the provided annual reports.` |
@@ -130,6 +130,12 @@ from the ingested reports.
 * A rejected metric candidate could overwrite a validated record with the same key; rejected
   records now get their own ID.
 * The ₹ glyph is not encodable in the fixture PDFs' built-in font (became “?”); fixtures use “INR”.
+* Real FY2025-26 reports: the `26` in `FY2025-26` was checked as a figure, so valid claims were removed;
+  the cited report's own year label is now ignored.
+* Real FY2025-26 reports: legacy rupee fonts extracted as `H` or a backtick, and rotated Infosys tables were
+  jumbled; both are fixed in the PDF extractor.
+* Table passages lose their column headings, so figure answers were missing or ambiguous; curated metrics
+  are now offered as labelled evidence with the verbatim quote (`verified_metric_service.py`).
 
 ## Team contributions
 
@@ -146,4 +152,8 @@ from the ingested reports.
 * Scanned PDFs are refused (no OCR).
 * Metric figures are only as complete as the extraction step: values Gemini cannot locate, or that
   the team has not curated, appear as missing-data warnings rather than estimates.
-* The keyword fallback (no Gemini) returns verbatim sentences and may include an adjacent sentence.
+* Without Gemini, the fallback returns curated figures for matching figure questions; otherwise it returns
+  verbatim sentences and may include an adjacent sentence.
+* Page validation proves that a figure is printed on the page, not that it is the right figure. Check
+  Gemini-extracted values by hand. Gemini extraction never replaces curated values for the same
+  company, metric and year.

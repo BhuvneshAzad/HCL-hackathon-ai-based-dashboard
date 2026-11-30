@@ -42,6 +42,21 @@ def content_terms(text: str, exclude: set[str] | None = None) -> list[str]:
     return seen
 
 
+def content_phrases(text: str, exclude: set[str] | None = None) -> list[str]:
+    """Adjacent content-word pairs in ``text``, e.g. ``"operating margin"``."""
+    terms = set(content_terms(text, exclude))
+    tokens = _TOKEN.findall(text.lower().replace(",", ""))
+    return list(dict.fromkeys(f"{a} {b}" for a, b in zip(tokens, tokens[1:]) if a in terms and b in terms))
+
+
+def phrase_coverage(phrases: list[str], text: str) -> float:
+    """Fraction of ``phrases`` whose words appear next to each other in ``text``."""
+    if not phrases:
+        return 0.0
+    joined = f" {' '.join(_TOKEN.findall(text.lower().replace(',', '')))} "
+    return sum(1 for phrase in phrases if f" {phrase} " in joined) / len(phrases)
+
+
 def synonyms(term: str) -> frozenset[str]:
     """The term plus its domain synonyms."""
     found = {term}

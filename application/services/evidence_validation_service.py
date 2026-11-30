@@ -15,11 +15,16 @@ from application.services.retrieval_service import RetrievalResult
 from application.services.text_utils import content_terms, is_year_like, numbers_in, term_coverage
 from domain.entities.document_chunk import DocumentChunk
 from domain.entities.question import Question
+from domain.rules.financial_year import try_normalize_financial_year
 
 _QUESTION_WORDS = frozenset("""what which who whom whose when where why how is are was were did does do
 can could should would will may might please tell list give show explain describe compare summarize
 summarise according provide name identify find in on for of the and or between across vs versus
 annual report reports fy fiscal""".split())
+
+# "FY2025-26", "2025-26", "FY26" (but not "2025-26.5" or "2025-26%").
+_YEAR_LABEL = re.compile(r"(?<![\w.,])(?:(?:FY\s*)?20\d{2}\s*[-–/]\s*(?:20)?\d{2}|FY\s*'?\d{2})"
+                         r"(?![\w%]|[.,]\d)", re.I)
 
 
 @dataclass(frozen=True)
@@ -92,7 +97,11 @@ class EvidenceValidationService:
         for chunk in cited_chunks:
             evidence_numbers.update(numbers_in(chunk.text))
         evidence_text = " ".join(c.text for c in cited_chunks).replace(",", "")
-        for number in numbers_in(statement):
+        # The "26" in "FY2025-26" is not a figure, but only when it is the cited report's own year.
+        report_years = {chunk.financial_year for chunk in cited_chunks}
+        figures = _YEAR_LABEL.sub(
+            lambda m: " " if try_normalize_financial_year(m.group()) in report_years else m.group(), statement)
+        for number in numbers_in(figures):
             if is_year_like(number) or number in evidence_numbers:
                 continue
             if re.search(rf"(?<![\d.]){re.escape(number)}(?![\d])", evidence_text):

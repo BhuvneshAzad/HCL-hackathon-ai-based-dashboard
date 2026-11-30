@@ -8,6 +8,7 @@ from application.services.citation_service import CitationService
 from application.services.evidence_validation_service import EvidenceValidationService
 from application.services.refusal_service import RefusalService
 from application.services.retrieval_service import RetrievalService
+from application.services.verified_metric_service import VerifiedMetricService
 from domain.entities.answer import Answer, AnswerStatus
 from domain.entities.citation import Citation
 from domain.entities.document_chunk import DocumentChunk
@@ -23,13 +24,15 @@ class RAGService:
 
     def __init__(self, retrieval: RetrievalService, evidence_validation: EvidenceValidationService,
                  citations: CitationService, refusal: RefusalService,
-                 primary_generator: AnswerGenerator, fallback_generator: AnswerGenerator) -> None:
+                 primary_generator: AnswerGenerator, fallback_generator: AnswerGenerator,
+                 verified_metrics: VerifiedMetricService | None = None) -> None:
         self._retrieval = retrieval
         self._evidence = evidence_validation
         self._citations = citations
         self._refusal = refusal
         self._primary = primary_generator
         self._fallback = fallback_generator
+        self._verified = verified_metrics
 
     @property
     def active_generator_name(self) -> str:
@@ -46,8 +49,10 @@ class RAGService:
         if not sufficiency.sufficient:
             return Answer.not_found(question, notices=(sufficiency.reason,))
 
-        evidence = [EvidenceItem(f"E{i}", s.chunk, self._label(s.chunk))
-                    for i, s in enumerate(retrieval.chunks, start=1)]
+        verified = self._verified.find(question, retrieval, name_terms) if self._verified else []
+        sources = [(v.chunk, v.facts) for v in verified] + [(s.chunk, ()) for s in retrieval.chunks]
+        evidence = [EvidenceItem(f"E{i}", chunk, self._label(chunk), facts)
+                    for i, (chunk, facts) in enumerate(sources, start=1)]
         result, provider, notices = self._generate(question, evidence, name_terms)
         if result.status == "not_found" or not result.claims:
             return Answer.not_found(question, provider=provider, notices=tuple(notices))
@@ -64,7 +69,7 @@ class RAGService:
                 logger.error("Primary generator failed: %s", exc)
                 notices.append(f"{self._primary.name} failed ({exc}); showing an extractive answer instead.")
         else:
-            notices.append("No LLM configured; showing an extractive answer (verbatim report sentences).")
+            notices.append("No LLM configured; showing checked figures or verbatim report sentences.")
         return self._fallback.generate(question.text, evidence, name_terms), self._fallback.name, notices
 
     def _assemble(self, question: Question, result: GenerationResult, evidence: list[EvidenceItem],

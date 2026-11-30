@@ -4,7 +4,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from application.services.text_utils import content_terms, expand_query, term_coverage
+from application.services.text_utils import (content_phrases, content_terms, expand_query,
+                                             phrase_coverage, term_coverage)
 from domain.entities.company import Company
 from domain.entities.document_chunk import ScoredChunk
 from domain.entities.question import Question
@@ -29,12 +30,14 @@ class RetrievalService:
     * Companies named in the question narrow the scope (within the user's selection).
     * A financial year written in the question narrows the scope the same way.
     * Multi-company questions retrieve per company so no company is crowded out.
-    * Final ranking = vector similarity + ``lexical_weight`` × query-term coverage.
+    * Final ranking = vector similarity + ``lexical_weight`` × query-term coverage
+      + ``phrase_weight`` × exact-phrase coverage ("operating margin" beats "operating" alone).
     """
 
     def __init__(self, embedder: EmbeddingProvider, vector_store: VectorStore,
                  company_repository: CompanyRepository, top_k: int = 6, per_company_k: int = 4,
-                 candidate_k: int = 30, lexical_weight: float = 0.3) -> None:
+                 candidate_k: int = 300, lexical_weight: float = 0.3,
+                 phrase_weight: float = 0.2) -> None:
         self._embedder = embedder
         self._store = vector_store
         self._companies = company_repository
@@ -42,6 +45,7 @@ class RetrievalService:
         self._per_company_k = per_company_k
         self._candidate_k = candidate_k
         self._lexical_weight = lexical_weight
+        self._phrase_weight = phrase_weight
 
     # ------------------------------------------------------------------ scope
     def detect_companies(self, text: str) -> tuple[str, ...]:
@@ -94,22 +98,25 @@ class RetrievalService:
         name_terms = self.company_name_terms()
         query_vector = self._embedder.embed_query(expand_query(question.text, name_terms))
         terms = content_terms(question.text, exclude=name_terms)
+        phrases = content_phrases(question.text, exclude=name_terms)
 
         if len(scope) > 1:
             results: list[ScoredChunk] = []
             for company_id in scope:
                 found = self._store.search(query_vector, self._candidate_k,
                                            SearchFilter(company_ids=(company_id,), financial_years=years))
-                results.extend(self._rerank(found, terms)[: self._per_company_k])
+                results.extend(self._rerank(found, terms, phrases)[: self._per_company_k])
             ranked = sorted(results, key=lambda s: s.score, reverse=True)
         else:
             found = self._store.search(query_vector, self._candidate_k,
                                        SearchFilter(company_ids=scope, financial_years=years))
-            ranked = self._rerank(found, terms)[: self._top_k]
+            ranked = self._rerank(found, terms, phrases)[: self._top_k]
         return RetrievalResult(tuple(ranked), scope, mentioned, years, outside)
 
-    def _rerank(self, found: list[ScoredChunk], terms: list[str]) -> list[ScoredChunk]:
-        rescored = [ScoredChunk(s.chunk, s.score + self._lexical_weight * term_coverage(terms, s.chunk.text))
+    def _rerank(self, found: list[ScoredChunk], terms: list[str],
+                phrases: list[str]) -> list[ScoredChunk]:
+        rescored = [ScoredChunk(s.chunk, s.score + self._lexical_weight * term_coverage(terms, s.chunk.text)
+                                + self._phrase_weight * phrase_coverage(phrases, s.chunk.text))
                     for s in found]
         return sorted(rescored, key=lambda s: s.score, reverse=True)
 
