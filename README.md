@@ -151,6 +151,4 @@ from the ingested reports.
 <img width="1881" height="1011" alt="image" src="https://github.com/user-attachments/assets/b20c7a34-9fa7-4828-bdf8-2aba44133f62" />
 <img width="1862" height="927" alt="image" src="https://github.com/user-attachments/assets/0a54d8e1-515a-4927-bb49-1d9225e2572d" />
 <img width="1892" height="950" alt="image" src="https://github.com/user-attachments/assets/e4d43f09-3811-42af-9413-3d44aa59f2ea" />
-<img width="1892" height="950" alt="image" src="https://github.com/user-attachments/assets/fb1af992-6e0a-4e04-8c5a-4ec2db864370" />
-
 
